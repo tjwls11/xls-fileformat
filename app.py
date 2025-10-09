@@ -3,9 +3,6 @@ import sys, struct, olefile, argparse, os
 SST = 0x00FC
 ENDOFCHAIN = 0xFFFFFFFE
 
-# ─────────────────────────────
-# SST 문자열 치환 (RichText/ExtRst 지원)
-# ─────────────────────────────
 def redact_in_sst(wb: bytes, old: str):
     new_wb = bytearray(wb)
     off, n = 0, len(wb)
@@ -40,18 +37,16 @@ def redact_in_sst(wb: bytes, old: str):
                     cbExtRst = struct.unpack("<I", payload[pos:pos+4])[0]
                     pos += 4
 
-                # 문자열 본문
                 if fHigh:
                     raw = payload[pos:pos+cch*2]; pos+=cch*2
                     text = raw.decode("utf-16le", errors="ignore")
                 else:
                     raw = payload[pos:pos+cch]; pos+=cch
                     try:
-                        text = raw.decode("cp949")  # 한국어 코드페이지 우선
+                        text = raw.decode("cp949") 
                     except:
                         text = raw.decode("latin1", errors="ignore")
 
-                # 치환
                 if text == old:
                     redacted = "*" * len(text)
                     if fHigh:
@@ -62,8 +57,6 @@ def redact_in_sst(wb: bytes, old: str):
                     new_wb[payload_off + pos - len(raw):payload_off + pos] = patched
                     print(f"[INFO] '{text}' -> '{redacted}' 치환 완료")
                     count += 1
-
-                # RichText/ExtRst 데이터 건너뛰기
                 if cRun:
                     pos += cRun * 4
                 if cbExtRst:
@@ -72,9 +65,6 @@ def redact_in_sst(wb: bytes, old: str):
         off = payload_off + length
     return bytes(new_wb), count
 
-# ─────────────────────────────
-# Workbook 교체 (size 갱신 생략)
-# ─────────────────────────────
 def patch_xls(infile: str, old: str):
     ole = olefile.OleFileIO(infile)
     wb = ole.openstream("Workbook").read()
@@ -104,12 +94,9 @@ def patch_xls(infile: str, old: str):
     with open(outfile, "wb") as f:
         f.write(data)
 
-    print(f"[INFO] 총 {count}건 치환 완료")
-    print(f"[+] 새 파일 저장 완료: {outfile}")
+    print(f"총 {count}건 치환 완료")
+    print(f"새 파일 저장 완료: {outfile}")
 
-# ─────────────────────────────
-# CLI
-# ─────────────────────────────
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("xls", help="원본 XLS 파일 경로")
